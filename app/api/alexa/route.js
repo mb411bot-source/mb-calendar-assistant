@@ -127,7 +127,14 @@ const INTENT_PREFIXES = {
   IsTodayIntent: 'Is today',
   DoWeHaveIntent: 'Do we have',
   WhatSpecialsIntent: 'What specials',
-  TellMeAboutIntent: 'Tell me about'
+  TellMeAboutIntent: 'Tell me about',
+  WhatsHappeningIntent: "What's happening",
+  WhatsOnIntent: "What's on",
+  AreThereIntent: 'Are there',
+  WhatTimeDoesIntent: 'What time does',
+  DoesIntent: 'Does',
+  IsSchoolIntent: 'Is school',
+  WhoIsIntent: 'Who is'
 };
 
 function formatAlexaSpeech(speechText, shouldEndSession = true, repromptText = null) {
@@ -483,7 +490,7 @@ export async function POST(req) {
 
     const reqType = body?.request?.type;
 
-    // Handle initial launch ("open moses brown assistant")
+    // Handle initial launch ("open the quaker")
     if (reqType === 'LaunchRequest') {
       const welcomeText = "Sure, what's your question?";
       const repromptText = "What's your question?";
