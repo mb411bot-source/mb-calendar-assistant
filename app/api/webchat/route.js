@@ -10,20 +10,7 @@ import { recurringEventsFor } from '../../../lib/recurringEvents';
 import { addDays } from '../../../lib/schoolWeek';
 import { GoogleGenAI } from '@google/genai';
 
-const FEEDS = [
-  {
-    name: 'Feed 1 (School Events)',
-    url: 'https://mosesbrown.myschoolapp.com/podium/feed/iCal.aspx?z=E1N%2bZECWAsAfUGqeWaJ4wnh22O7R2ayGHKshoyBZzraNcPRLE4U8KT9k2M0zhuH2P9%2bDbSna%2foN60549yOti3A%3d%3d'
-  },
-  {
-    name: 'Feed 2 (School Events 2)',
-    url: 'https://mosesbrown.myschoolapp.com/podium/feed/iCal.aspx?z=Rqm3n0%2fQWNXMEzr%2fwnqblb7%2fxmkVj0jo6VXZllLKMPMuGj%2bhS7ogeDgxFqXuX7EaViX6SpZXpUC2QbIvm8CY2w%3d%3d'
-  },
-  {
-    name: 'Feed 3 (Rotating Schedule)',
-    url: 'https://mosesbrown.myschoolapp.com/podium/feed/iCal.aspx?z=KlHNKuuxoXtfzbPFgqNMvxUHicqnjIZL7PNpZ1LKKngZk1Kv6n9LDT%2bnqwQ3TAVKwNBhWCaTgBrM%2b8TVGnztew%3d%3d'
-  }
-];
+import { FEEDS } from '../../../lib/feeds';
 
 let calendarCache = {
   timestamp: 0,

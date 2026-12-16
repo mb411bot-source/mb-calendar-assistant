@@ -1,7 +1,7 @@
 {
     "interactionModel": {
         "languageModel": {
-            "invocationName": "moses brown assistant",
+            "invocationName": "the quaker",
             "intents": [
                 {
                     "name": "AMAZON.CancelIntent",
@@ -145,6 +145,90 @@
                     ],
                     "samples": [
                         "tell me about {Query}"
+                    ]
+                },
+                {
+                    "name": "WhatsHappeningIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "what's happening {Query}"
+                    ]
+                },
+                {
+                    "name": "WhatsOnIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "what's on {Query}"
+                    ]
+                },
+                {
+                    "name": "AreThereIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "are there {Query}"
+                    ]
+                },
+                {
+                    "name": "WhatTimeDoesIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "what time does {Query}"
+                    ]
+                },
+                {
+                    "name": "DoesIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "does {Query}"
+                    ]
+                },
+                {
+                    "name": "IsSchoolIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "is school {Query}"
+                    ]
+                },
+                {
+                    "name": "WhoIsIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "who is {Query}"
                     ]
                 }
             ],

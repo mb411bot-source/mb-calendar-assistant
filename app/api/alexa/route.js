@@ -5,20 +5,9 @@ import ical from 'node-ical';
 import { recurringEventsFor } from '../../../lib/recurringEvents';
 import { GoogleGenAI } from '@google/genai';
 
-const FEEDS = [
-  {
-    name: 'Feed 1 (School Events)',
-    url: 'https://mosesbrown.myschoolapp.com/podium/feed/iCal.aspx?z=E1N%2bZECWAsAfUGqeWaJ4wnh22O7R2ayGHKshoyBZzraNcPRLE4U8KT9k2M0zhuH2P9%2bDbSna%2foN60549yOti3A%3d%3d'
-  },
-  {
-    name: 'Feed 2 (School Events 2)',
-    url: 'https://mosesbrown.myschoolapp.com/podium/feed/iCal.aspx?z=Rqm3n0%2fQWNXMEzr%2fwnqblb7%2fxmkVj0jo6VXZllLKMPMuGj%2bhS7ogeDgxFqXuX7EaViX6SpZXpUC2QbIvm8CY2w%3d%3d'
-  },
-  {
-    name: 'Feed 3 (Rotating Schedule)',
-    url: 'https://mosesbrown.myschoolapp.com/podium/feed/iCal.aspx?z=KlHNKuuxoXtfzbPFgqNMvxUHicqnjIZL7PNpZ1LKKngZk1Kv6n9LDT%2bnqwQ3TAVKwNBhWCaTgBrM%2b8TVGnztew%3d%3d'
-  }
-];
+import { FEEDS } from '../../../lib/feeds';
+import { addDays } from '../../../lib/schoolWeek';
+import { verifyAlexaRequest } from '../../../lib/alexaVerify';
 
 let calendarCache = {
   timestamp: 0,
@@ -75,7 +64,10 @@ const cleanCalendarEvents = (events) => {
       const endDate = event.end ? new Date(event.end) : null;
       const isAllDay = event.datetype === 'date';
       const startIso = extractIsoDate(event.start);
-      const endIso = endDate ? extractIsoDate(endDate) : startIso;
+      // In iCal an all-day event's end date is the day after it ends, so step back a day.
+      let endIso = endDate ? extractIsoDate(endDate) : startIso;
+      if (isAllDay && endDate) endIso = addDays(endIso, -1);
+      if (endIso < startIso) endIso = startIso;
 
       let timeString = 'All Day';
       if (!isAllDay) {
@@ -135,7 +127,14 @@ const INTENT_PREFIXES = {
   IsTodayIntent: 'Is today',
   DoWeHaveIntent: 'Do we have',
   WhatSpecialsIntent: 'What specials',
-  TellMeAboutIntent: 'Tell me about'
+  TellMeAboutIntent: 'Tell me about',
+  WhatsHappeningIntent: "What's happening",
+  WhatsOnIntent: "What's on",
+  AreThereIntent: 'Are there',
+  WhatTimeDoesIntent: 'What time does',
+  DoesIntent: 'Does',
+  IsSchoolIntent: 'Is school',
+  WhoIsIntent: 'Who is'
 };
 
 function formatAlexaSpeech(speechText, shouldEndSession = true, repromptText = null) {
@@ -444,7 +443,8 @@ async function getCalendarData() {
   }));
   const schoolEvents = [...feedEvents, ...weeklyEvents].sort((a, b) => a.date.localeCompare(b.date));
 
-  if (schoolEvents.length > 0 || schoolDaySchedule.length > 0) {
+  // Only cache a complete read. If a feed failed, try all of them again next time.
+  if (feedErrors.length === 0 && (schoolEvents.length > 0 || schoolDaySchedule.length > 0)) {
     calendarCache = {
       timestamp: now,
       schoolEvents,
@@ -452,9 +452,12 @@ async function getCalendarData() {
     };
   }
 
+  // A partial read is still better than nothing for this one answer, but if a recent
+  // complete read is cached, use that instead.
+  const useFresh = feedErrors.length === 0 || calendarCache.timestamp === 0;
   return {
-    schoolEvents: calendarCache.schoolEvents,
-    schoolDaySchedule: calendarCache.schoolDaySchedule,
+    schoolEvents: useFresh ? schoolEvents : calendarCache.schoolEvents,
+    schoolDaySchedule: useFresh ? schoolDaySchedule : calendarCache.schoolDaySchedule,
     cached: false,
     errors: feedErrors
   };
@@ -472,10 +475,22 @@ export async function POST(req) {
   let userQuestion = '';
 
   try {
-    const body = await req.json();
+    const rawBody = await req.text();
+    const body = JSON.parse(rawBody);
+
+    // Reject anything that isn't a genuine Alexa request for this skill.
+    const rejection = await verifyAlexaRequest(req.headers, rawBody, body);
+    if (rejection) {
+      console.warn(`[Alexa] Rejected request: ${rejection}`);
+      return new Response(JSON.stringify({ error: 'Bad request' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+      });
+    }
+
     const reqType = body?.request?.type;
 
-    // Handle initial launch ("open moses brown assistant")
+    // Handle initial launch ("open the quaker")
     if (reqType === 'LaunchRequest') {
       const welcomeText = "Sure, what's your question?";
       const repromptText = "What's your question?";
@@ -498,6 +513,17 @@ export async function POST(req) {
     const intentName = intent?.name;
 
     if (intentName === 'AMAZON.StopIntent' || intentName === 'AMAZON.CancelIntent') {
+      return formatAlexaSpeech('Goodbye!', true);
+    }
+
+    if (intentName === 'AMAZON.HelpIntent') {
+      const helpText =
+        'You can ask me about the Moses Brown calendar. For example: what day is it today in kindergarten, when is winter break, or is there school on Friday. What would you like to know?';
+      await logSafely(startedAt, '[Alexa] Help', helpText, 'SUCCESS');
+      return formatAlexaSpeech(helpText, false, 'What would you like to know?');
+    }
+
+    if (intentName === 'AMAZON.NavigateHomeIntent') {
       return formatAlexaSpeech('Goodbye!', true);
     }
 
