@@ -230,6 +230,94 @@
                     "samples": [
                         "who is {Query}"
                     ]
+                },
+                {
+                    "name": "BriefingIntent",
+                    "samples": [
+                        "for today",
+                        "for today's briefing",
+                        "for the briefing",
+                        "for my briefing",
+                        "for the morning briefing",
+                        "for a rundown",
+                        "for the rundown",
+                        "give me the briefing",
+                        "give me today's rundown",
+                        "what's the plan today",
+                        "what's the plan for today"
+                    ]
+                },
+                {
+                    "name": "TomorrowBriefingIntent",
+                    "samples": [
+                        "for tomorrow",
+                        "for tomorrow's briefing",
+                        "what's the plan tomorrow",
+                        "what's the plan for tomorrow",
+                        "give me tomorrow's rundown"
+                    ]
+                },
+                {
+                    "name": "WhatsNewIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "what's new",
+                        "what's new {Query}",
+                        "any news",
+                        "what's in the newsletter",
+                        "what's in the newsletter {Query}",
+                        "anything new {Query}"
+                    ]
+                },
+                {
+                    "name": "WhatDoWeNeedIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "what do we need",
+                        "what do we need {Query}",
+                        "what do I need {Query}",
+                        "what does she need {Query}",
+                        "what does he need {Query}",
+                        "what should we bring {Query}",
+                        "what to bring {Query}",
+                        "what to wear {Query}",
+                        "what should she wear {Query}",
+                        "what should he wear {Query}"
+                    ]
+                },
+                {
+                    "name": "HowManyIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "how many {Query}"
+                    ]
+                },
+                {
+                    "name": "HowLongIntent",
+                    "slots": [
+                        {
+                            "name": "Query",
+                            "type": "AMAZON.SearchQuery"
+                        }
+                    ],
+                    "samples": [
+                        "how long {Query}"
+                    ]
                 }
             ],
             "types": []

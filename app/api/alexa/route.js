@@ -8,6 +8,8 @@ import { GoogleGenAI } from '@google/genai';
 import { FEEDS } from '../../../lib/feeds';
 import { addDays } from '../../../lib/schoolWeek';
 import { verifyAlexaRequest } from '../../../lib/alexaVerify';
+import { answerDay, answerBriefing, answerCountdown, answerNeeds } from '../../../lib/quaker';
+import { recentSchoolEmails, isWhatsNewQuestion } from '../../../lib/schoolEmails';
 
 let calendarCache = {
   timestamp: 0,
@@ -134,7 +136,9 @@ const INTENT_PREFIXES = {
   WhatTimeDoesIntent: 'What time does',
   DoesIntent: 'Does',
   IsSchoolIntent: 'Is school',
-  WhoIsIntent: 'Who is'
+  WhoIsIntent: 'Who is',
+  HowManyIntent: 'How many',
+  HowLongIntent: 'How long'
 };
 
 function formatAlexaSpeech(speechText, shouldEndSession = true, repromptText = null) {
@@ -340,7 +344,7 @@ function askModels(ai, models, contents, deadlineAt, errors) {
         });
     };
     launch();
-    for (let i = 1; i < models.length; i++) timers.push(setTimeout(launch, i * 1200));
+    for (let i = 1; i < models.length; i++) timers.push(setTimeout(launch, i * 900));
     timers.push(
       setTimeout(() => {
         errors.push('out of time');
@@ -518,7 +522,7 @@ export async function POST(req) {
 
     if (intentName === 'AMAZON.HelpIntent') {
       const helpText =
-        'You can ask me about the Moses Brown calendar. For example: what day is it today in kindergarten, when is winter break, or is there school on Friday. What would you like to know?';
+        "You can ask me about the Moses Brown calendar. Try: give me the briefing, what do we need tomorrow, how many school days until winter break, what's new this week, or is there school on Friday. What would you like to know?";
       await logSafely(startedAt, '[Alexa] Help', helpText, 'SUCCESS');
       return formatAlexaSpeech(helpText, false, 'What would you like to know?');
     }
@@ -548,6 +552,14 @@ export async function POST(req) {
     const carrierPrefix = INTENT_PREFIXES[intentName];
     if (carrierPrefix && capturedPhrase) {
       userQuestion = `${carrierPrefix} ${capturedPhrase}?`;
+    } else if (intentName === 'BriefingIntent') {
+      userQuestion = 'Give me the briefing for today';
+    } else if (intentName === 'TomorrowBriefingIntent') {
+      userQuestion = 'Give me the briefing for tomorrow';
+    } else if (intentName === 'WhatsNewIntent') {
+      userQuestion = `What's new ${capturedPhrase || 'this week'}?`;
+    } else if (intentName === 'WhatDoWeNeedIntent') {
+      userQuestion = `What do we need ${capturedPhrase || 'tomorrow'}?`;
     } else if (intentName === 'WhenIsIntent') {
       userQuestion = capturedPhrase ? `When is ${capturedPhrase}?` : 'When is the next school event?';
     } else if (intentName === 'WhatIsIntent') {
@@ -586,12 +598,65 @@ export async function POST(req) {
     const upcomingEvents = allEvents.filter((e) => (e.endDate || e.date) >= todayEastern.iso);
     const upcomingSchedule = allSchedules.filter((e) => e.date >= todayEastern.iso);
 
-    const directAnswer =
-      answerShareDay(userQuestion, upcomingSchedule, todayEastern.iso) ||
-      answerRotatingDay(userQuestion, upcomingSchedule, todayEastern, tomorrowEastern);
+    // Answers that come straight from the calendar, with no AI (lib/quaker.js).
+    let directAnswer = null;
+    try {
+      directAnswer =
+        answerShareDay(userQuestion, upcomingSchedule, todayEastern.iso) ||
+        answerCountdown(userQuestion, upcomingSchedule, upcomingEvents, todayEastern) ||
+        answerNeeds(userQuestion, upcomingSchedule, upcomingEvents, todayEastern) ||
+        answerBriefing(userQuestion, upcomingSchedule, upcomingEvents, todayEastern) ||
+        answerDay(userQuestion, upcomingSchedule, upcomingEvents, todayEastern) ||
+        answerRotatingDay(userQuestion, upcomingSchedule, todayEastern, tomorrowEastern);
+    } catch (err) {
+      console.error('Direct answer failed:', err);
+    }
     if (directAnswer) {
       await logSafely(startedAt, `[Alexa] ${userQuestion}`, directAnswer, `SUCCESS_NO_AI${requestNote}`);
       return formatAlexaSpeech(directAnswer, true);
+    }
+
+    // "What's new this week?": summarize the last week of school emails.
+    if (isWhatsNewQuestion(userQuestion)) {
+      let emails = null;
+      let emailError = '';
+      try {
+        emails = await Promise.race([
+          recentSchoolEmails(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('email timeout')), 3000))
+        ]);
+      } catch (err) {
+        emailError = String(err?.message || err).slice(0, 80);
+        console.error('School emails failed:', err);
+      }
+      let answer;
+      let status = 'SUCCESS_EMAILS';
+      if (!emails) {
+        answer = "Sorry, I can't reach the school emails right now.";
+        status = `EMAIL_FAILURE (${emailError})`;
+      } else if (emails.length === 0) {
+        answer = "I don't see any school emails from the past week.";
+      } else {
+        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const emailText = emails
+          .map((e) => `EMAIL (${e.date}, from ${e.from}): ${e.subject}\n${e.text}`)
+          .join('\n\n');
+        const prompt = `You are the Moses Brown School voice assistant on an Amazon Echo, talking to a kindergarten parent.
+Today is ${todayEastern.formatted}. Below are the school emails from the past week, newest first.
+Say what's new in at most 70 spoken words: upcoming dates, things parents need to do or send in, and kindergarten news first.
+Plain sentences only, no lists, no links, no phone numbers, no email addresses. Do not mention any student by name.
+
+${emailText}`;
+        const errs = [];
+        answer = await askModels(ai, ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], prompt, Date.now() + 4000, errs);
+        if (!answer) {
+          status = `EMAIL_AI_FAILURE (${errs.join('; ').slice(0, 200)})`;
+          const subjects = emails.slice(0, 4).map((e) => e.subject).filter(Boolean);
+          answer = `This week's school emails: ${subjects.join('. ')}.`;
+        }
+      }
+      await logSafely(startedAt, `[Alexa] ${userQuestion}`, answer, `${status}${requestNote}`);
+      return formatAlexaSpeech(answer, true);
     }
 
     const systemPrompt = `You are the Moses Brown School Voice Assistant.
@@ -623,7 +688,9 @@ UPCOMING SCHOOL EVENTS & CLOSURES (one per line: date or date range | time | tit
 ${upcomingEvents.slice(0, 300).map(eventLine).join('\n')}`;
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const modelsToTry = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+    // The question log showed about 1 in 10 AI answers timing out or hitting "high demand",
+    // so the fastest model goes first.
+    const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash'];
     const modelErrors = [];
     let spokenAnswer = await askModels(
       ai,
