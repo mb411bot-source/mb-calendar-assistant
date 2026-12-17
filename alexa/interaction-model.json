@@ -244,7 +244,16 @@
                         "give me the briefing",
                         "give me today's rundown",
                         "what's the plan today",
-                        "what's the plan for today"
+                        "what's the plan for today",
+                        "today",
+                        "today's briefing",
+                        "the briefing",
+                        "my briefing",
+                        "briefing",
+                        "the morning briefing",
+                        "a rundown",
+                        "the rundown",
+                        "today's rundown"
                     ]
                 },
                 {
@@ -254,7 +263,10 @@
                         "for tomorrow's briefing",
                         "what's the plan tomorrow",
                         "what's the plan for tomorrow",
-                        "give me tomorrow's rundown"
+                        "give me tomorrow's rundown",
+                        "tomorrow",
+                        "tomorrow's briefing",
+                        "tomorrow's rundown"
                     ]
                 },
                 {
